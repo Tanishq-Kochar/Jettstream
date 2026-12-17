@@ -1,0 +1,40 @@
+services:
+  mock-mcp:
+    build:
+      context: ./proxy
+      dockerfile: Dockerfile
+    command: uvicorn mock_mcp_server:app --host 0.0.0.0 --port 8001 --reload
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./proxy:/app
+
+  proxy:
+    build:
+      context: ./proxy
+      dockerfile: Dockerfile
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    ports:
+      - "8000:8000"
+    environment:
+      - DOWNSTREAM_MCP_URL=http://mock-mcp:8001
+      - JWT_SECRET=dev-secret-change-me
+      - DATABASE_URL=sqlite:///./audit.db
+    depends_on:
+      - mock-mcp
+    volumes:
+      - ./proxy:/app
+
+  dashboard:
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_PROXY_URL=http://localhost:8000
+    depends_on:
+      - proxy
+    volumes:
+      - ./dashboard:/app
+      - /app/node_modules
